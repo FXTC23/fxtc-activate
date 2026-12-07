@@ -57,6 +57,10 @@
       font-size: 12px; color: #8d8f91; margin-bottom: 24px;
       padding: 8px 12px; background: #fafafa; border-radius: 8px; border: 1px solid #e8e8e8;
     }
+    .rules { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; font-size: 12px; color: #8d8f91; margin: -8px 0 16px; }
+    .ico { display: inline-block; vertical-align: -2px; margin-right: 4px; }
+    .success .ico { vertical-align: -4px; }
+    .rules li.ok { color: #276749; }
   </style>
 </head>
 <body>
@@ -71,17 +75,23 @@
 
     <div id="form" style="display:none">
       <div class="step">
-        🔐 Vos clés de chiffrement seront générées automatiquement lors de votre première connexion.
+        <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> Vos clés de chiffrement seront générées automatiquement lors de votre première connexion.
       </div>
       <label for="password">Mot de passe</label>
-      <input type="password" id="password" placeholder="Minimum 8 caractères" />
+      <input type="password" id="password" placeholder="12 caractères minimum" autocomplete="new-password" oninput="checkRules()" />
+      <ul class="rules" id="rules">
+        <li data-rule="len">12 caractères minimum</li>
+        <li data-rule="upper">1 majuscule</li>
+        <li data-rule="digit">1 chiffre</li>
+        <li data-rule="special">1 caractère spécial</li>
+      </ul>
       <label for="password2">Confirmer le mot de passe</label>
       <input type="password" id="password2" placeholder="Répétez votre mot de passe" />
       <button class="btn" id="btn" onclick="activate()">Activer mon compte</button>
     </div>
 
     <div id="success" class="success" style="display:none">
-      ✅ Compte activé !<br/><br/>
+      <svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg> Compte activé !<br/><br/>
       Vous pouvez maintenant vous connecter.<br/><br/>
       <a href="https://fxtc.io/CloudChain-Platform.html#download"
          style="display:inline-block;margin:12px 0;padding:12px 24px;background:#e8e8ea;color:#0b0b0d;border-radius:12px;text-decoration:none;font-weight:600;font-size:14px;">
@@ -93,6 +103,25 @@
 
   <script>
     const API = "https://api-test-dev-vault.tail5d2659.ts.net";
+
+    // regle-mot-de-passe : 12 caractères minimum, au moins 1 majuscule, 1 chiffre et 1 caractère spécial
+    const RULES = {
+      len: (p) => p.length >= 12,
+      upper: (p) => /\p{Lu}/u.test(p),
+      digit: (p) => /[0-9]/.test(p),
+      special: (p) => /[^\p{L}\p{N}]/u.test(p),
+    };
+    function checkRules() {
+      const p = document.getElementById("password").value;
+      let all = true;
+      document.querySelectorAll("#rules li").forEach((li) => {
+        const ok = RULES[li.dataset.rule](p);
+        li.classList.toggle("ok", ok);
+        li.textContent = (ok ? "✓ " : "• ") + li.textContent.replace(/^[✓•] /, "");
+        all = all && ok;
+      });
+      return all && p.length <= 128;
+    }
 
     function show(id) { document.getElementById(id).style.display = ""; }
     function hide(id) { document.getElementById(id).style.display = "none"; }
@@ -117,11 +146,10 @@
           return;
         }
         hide("loading");
-        document.getElementById("user-info").innerHTML = `
-          <div class="label">Compte à activer</div>
-          <div class="value">${data.username}</div>
-          ${data.company ? `<div style="font-size:12px;color:#8d8f91;margin-top:2px">${data.company}</div>` : ""}
-        `;
+        const info = document.getElementById("user-info");
+        info.innerHTML = `<div class="label">Compte à activer</div><div class="value"></div><div style="font-size:12px;color:#8d8f91;margin-top:2px"></div>`;
+        info.children[1].textContent = data.username || "";
+        info.children[2].textContent = data.company || "";
         show("user-info");
         show("form");
       } catch (e) {
@@ -136,8 +164,8 @@
       const password2 = document.getElementById("password2").value;
       const btn = document.getElementById("btn");
 
-      if (password.length < 8) {
-        setError("Le mot de passe doit contenir au moins 8 caractères.");
+      if (!checkRules()) {
+        setError("Mot de passe trop faible : 12 caractères minimum, avec au moins une majuscule, un chiffre et un caractère spécial.");
         return;
       }
       if (password !== password2) {
